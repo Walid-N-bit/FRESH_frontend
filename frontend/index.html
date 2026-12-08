@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>FRESH Client</title>
+  <link rel="icon" href="/assets/logo.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/css/styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <img src="/assets/logo.svg" alt="" class="brand-mark">
+        <div class="brand-text">
+          <span class="brand-title">FRESH</span>
+          <span class="brand-subtitle">experiment client</span>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Sections">
+        <button class="tab is-active" data-view="dashboard">Dashboard</button>
+        <button class="tab" data-view="experiments">Experiments</button>
+        <button class="tab" data-view="monitoring">Monitoring</button>
+        <button class="tab" data-view="paths">Paths</button>
+        <button class="tab" data-view="results">Results</button>
+      </nav>
+      <div class="topbar-right">
+        <span class="chip" id="client-chip" title="Client identity">connecting…</span>
+        <span class="chip chip-user" id="user-chip" hidden></span>
+        <button class="btn btn-ghost btn-small" id="logout-btn" hidden>Sign out</button>
+        <button class="btn btn-ghost btn-small" id="shutdown-btn" title="Stop the local backend and FRESH process">Stop client</button>
+      </div>
+    </header>
+
+    <div class="auth-gate" id="auth-gate" hidden>
+      <div class="auth-card">
+        <div class="auth-head">
+          <img src="/assets/logo.svg" alt="" class="brand-mark">
+          <div>
+            <h2>Connect to FRESH</h2>
+            <p class="muted small">Sign in to the cloud backend to create and manage experiments.</p>
+          </div>
+        </div>
+        <div class="auth-tabs">
+          <button class="auth-tab is-active" data-auth-mode="login">Sign in</button>
+          <button class="auth-tab" data-auth-mode="register">Create account</button>
+        </div>
+        <form id="auth-form">
+          <div class="field">
+            <label for="auth-username">Username</label>
+            <input id="auth-username" name="username" type="text" autocomplete="username" required minlength="3" maxlength="32">
+          </div>
+          <div class="field">
+            <label for="auth-password">Password</label>
+            <input id="auth-password" name="password" type="password" autocomplete="current-password" required minlength="8" maxlength="128">
+          </div>
+          <div class="form-actions">
+            <button class="btn btn-primary" type="submit" id="auth-submit">Sign in</button>
+            <span class="form-error" id="auth-error"></span>
+          </div>
+        </form>
+        <p class="muted small auth-meta">
+          Client <span class="mono" id="auth-client">…</span><br>
+          Server <span class="mono" id="auth-server">…</span>
+        </p>
+        <button class="btn btn-ghost btn-small" id="auth-skip">Continue without signing in</button>
+      </div>
+    </div>
+
+    <main>
+      <!-- ============================ DASHBOARD ============================ -->
+      <section class="view" id="view-dashboard">
+        <div class="view-heading">
+          <div>
+            <h1>Dashboard</h1>
+            <p class="muted">Live state of this client, its paths, and the current experiment.</p>
+          </div>
+          <div class="live-indicator"><span class="pulse"></span> live · polling</div>
+        </div>
+
+        <div class="stat-grid">
+          <article class="card stat">
+            <div class="stat-head"><span class="stat-label">Client</span><span class="badge badge-neutral" id="dash-client-badge">local</span></div>
+            <div class="stat-value small" id="dash-client-name">—</div>
+            <div class="stat-sub mono" id="dash-client-id">—</div>
+          </article>
+          <article class="card stat">
+            <div class="stat-head"><span class="stat-label">FRESH process</span><span class="badge" id="dash-fresh-badge">unknown</span></div>
+            <div class="stat-value small" id="dash-fresh-detail">—</div>
+            <div class="stat-sub mono" id="dash-fresh-pid">pid —</div>
+          </article>
+          <article class="card stat">
+            <div class="stat-head"><span class="stat-label">Cloud backend</span><span class="badge" id="dash-cloud-badge">unknown</span></div>
+            <div class="stat-value small" id="dash-cloud-detail">—</div>
+            <div class="stat-sub mono" id="dash-cloud-latency">—</div>
+          </article>
+          <article class="card stat">
+            <div class="stat-head"><span class="stat-label">Cloud account</span><span class="badge" id="dash-user-badge">anonymous</span></div>
+            <div class="stat-value small" id="dash-user-name">Not signed in</div>
+            <div class="stat-sub mono" id="dash-user-detail">experiments require sign-in</div>
+          </article>
+          <article class="card stat">
+            <div class="stat-head"><span class="stat-label">Experiment</span><span class="badge" id="dash-exp-badge">idle</span></div>
+            <div class="stat-value small" id="dash-exp-name">No active experiment</div>
+            <div class="stat-sub" id="dash-exp-elapsed">—</div>
+          </article>
+          <article class="card stat">
+            <div class="stat-head"><span class="stat-label">Event upload</span><span class="badge" id="dash-upload-badge">unknown</span></div>
+            <div class="stat-value small" id="dash-upload-pending">—</div>
+            <div class="stat-sub" id="dash-upload-detail">—</div>
+          </article>
+        </div>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head">
+              <h2>Current experiment</h2>
+              <button class="btn btn-ghost btn-small" data-goto="experiments">Manage</button>
+            </div>
+            <div id="dash-experiment-body" class="detail-body"></div>
+          </article>
+          <article class="card">
+            <div class="card-head">
+              <h2>Local event outbox</h2>
+              <span class="muted small" id="dash-upload-sync">—</span>
+            </div>
+            <div id="dash-upload-body" class="detail-body"></div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head">
+            <div>
+              <h2>Communication paths</h2>
+              <p class="muted small" id="dash-paths-target">—</p>
+            </div>
+            <button class="btn btn-ghost btn-small" data-goto="paths">Details</button>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Path</th><th>Interface</th><th>Source IP</th><th>State</th><th>EWMA RTT</th><th>Success</th><th>Last probe</th></tr>
+              </thead>
+              <tbody id="dash-paths-body"><tr><td colspan="7" class="empty">Loading paths…</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head"><h2>Recent decisions</h2><span class="muted small">latest 8</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Time</th><th>Decision</th><th>Paths</th><th>p(delivery)</th></tr></thead>
+                <tbody id="dash-decisions-body"><tr><td colspan="4" class="empty">No decisions yet</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>Recent transmissions</h2><span class="muted small">latest 8</span></div>
+            <div class="table-wrap">
+              <table>
+                <thead><tr><th>Time</th><th>Path</th><th>Result</th><th>Size</th></tr></thead>
+                <tbody id="dash-transmissions-body"><tr><td colspan="4" class="empty">No transmissions yet</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+      </section>
+
+      <!-- ============================ EXPERIMENTS ============================ -->
+      <section class="view" id="view-experiments" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>Experiments</h1>
+            <p class="muted">Create a frozen configuration snapshot, start it, and monitor progress.</p>
+          </div>
+        </div>
+
+        <div class="split-layout">
+          <article class="card form-card">
+            <div class="card-head"><h2>New experiment</h2></div>
+            <form id="experiment-form">
+              <div class="field">
+                <label for="exp-name">Name</label>
+                <input id="exp-name" name="name" type="text" value="Path diversity test" required maxlength="200">
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="exp-payload">Payload size <span class="unit">bytes</span></label>
+                  <input id="exp-payload" name="payload_size_bytes" type="number" min="1" value="1024" required>
+                </div>
+                <div class="field">
+                  <label for="exp-interval">Interval <span class="unit">ms</span></label>
+                  <input id="exp-interval" name="generation_interval_ms" type="number" min="1" value="500" required>
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="exp-deadline">Deadline <span class="unit">ms</span></label>
+                  <input id="exp-deadline" name="deadline_ms" type="number" min="1" value="2000" required>
+                </div>
+                <div class="field">
+                  <label for="exp-duration">Duration <span class="unit">s (empty = until stopped)</span></label>
+                  <input id="exp-duration" name="duration_s" type="number" min="0.1" step="0.1" placeholder="unlimited">
+                </div>
+              </div>
+
+              <details class="advanced" open>
+                <summary>FRESH heuristic parameters</summary>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="exp-history">History size M</label>
+                    <input id="exp-history" name="history_size" type="number" min="2" value="30" required>
+                  </div>
+                  <div class="field">
+                    <label for="exp-alpha">EWMA α</label>
+                    <input id="exp-alpha" name="ewma_alpha" type="number" min="0.001" max="1" step="0.01" value="0.3" required>
+                  </div>
+                </div>
+                <div class="field-row">
+                  <div class="field">
+                    <label for="exp-drop">DROP threshold</label>
+                    <input id="exp-drop" name="drop_threshold" type="number" min="0" max="1" step="0.01" value="0.1" required>
+                  </div>
+                  <div class="field">
+                    <label for="exp-gain">Marginal gain threshold</label>
+                    <input id="exp-gain" name="marginal_gain_threshold" type="number" min="0" max="1" step="0.01" value="0.05" required>
+                  </div>
+                </div>
+              </details>
+
+              <div class="form-actions">
+                <button class="btn btn-primary" type="submit">Create experiment</button>
+                <span class="form-error" id="form-error"></span>
+              </div>
+            </form>
+          </article>
+
+          <div class="stack">
+            <article class="card">
+              <div class="card-head">
+                <h2>Experiment history</h2>
+                <button class="btn btn-ghost btn-small" id="experiments-refresh">Refresh</button>
+              </div>
+              <div class="table-wrap">
+                <table>
+                  <thead><tr><th>Name</th><th>Created</th><th>Status</th><th>Payload</th><th>Deadline</th><th></th></tr></thead>
+                  <tbody id="experiments-list"><tr><td colspan="6" class="empty">No experiments yet</td></tr></tbody>
+                </table>
+              </div>
+            </article>
+
+            <article class="card" id="experiment-detail" hidden>
+              <div class="card-head">
+                <h2 id="detail-title">Experiment</h2>
+                <div class="btn-row">
+                  <button class="btn btn-primary btn-small" id="detail-start">Start</button>
+                  <button class="btn btn-danger btn-small" id="detail-stop" disabled>Stop</button>
+                  <button class="btn btn-ghost btn-small" id="detail-results">Results</button>
+                  <button class="btn btn-ghost btn-small" id="detail-delete">Delete</button>
+                </div>
+              </div>
+              <div id="experiment-detail-body" class="detail-body"></div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ============================ MONITORING ============================ -->
+      <section class="view" id="view-monitoring" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>Monitoring</h1>
+            <p class="muted">Runtime records read from the FRESH event outbox. Monitoring never blocks the experiment.</p>
+          </div>
+          <label class="toggle"><input type="checkbox" id="monitoring-autorefresh" checked> Auto-refresh</label>
+        </div>
+
+        <article class="card">
+          <div class="card-head"><h2>Experiment counters</h2><span class="muted small" id="monitoring-experiment">—</span></div>
+          <div id="monitoring-summary" class="metric-grid"></div>
+        </article>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head"><h2>Decisions</h2><span class="muted small">latest</span></div>
+            <div class="table-wrap table-tall">
+              <table>
+                <thead><tr><th>Time</th><th>Update</th><th>Decision</th><th>Paths</th><th>p</th><th>Reason</th></tr></thead>
+                <tbody id="monitoring-decisions"><tr><td colspan="6" class="empty">No decisions yet</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>Transmissions</h2><span class="muted small">latest</span></div>
+            <div class="table-wrap table-tall">
+              <table>
+                <thead><tr><th>Time</th><th>Path</th><th>Update</th><th>HTTP</th><th>Result</th><th>Duration</th></tr></thead>
+                <tbody id="monitoring-transmissions"><tr><td colspan="6" class="empty">No transmissions yet</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head"><h2>Transmission errors</h2><span class="muted small">not handed to transport</span></div>
+            <div class="table-wrap table-tall">
+              <table>
+                <thead><tr><th>Time</th><th>Path</th><th>Update</th><th>Error</th></tr></thead>
+                <tbody id="monitoring-errors"><tr><td colspan="4" class="empty">No transmission errors</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>Server receptions</h2><span class="muted small">latest</span></div>
+            <div class="table-wrap table-tall">
+              <table>
+                <thead><tr><th>Client send</th><th>Path</th><th>Update</th><th>Server receive</th><th>Size</th></tr></thead>
+                <tbody id="monitoring-receptions"><tr><td colspan="5" class="empty">No receptions yet</td></tr></tbody>
+              </table>
+            </div>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head"><h2>Probe observations</h2><span class="muted small">latest</span></div>
+          <div class="table-wrap table-tall">
+            <table>
+              <thead><tr><th>Time</th><th>Path</th><th>Result</th><th>RTT</th><th>EWMA</th><th>Success p</th><th>Error</th></tr></thead>
+              <tbody id="monitoring-probes"><tr><td colspan="7" class="empty">No probes yet</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+
+      <!-- ============================ PATHS ============================ -->
+      <section class="view" id="view-paths" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>Communication paths</h1>
+            <p class="muted">Discovered host interfaces and the measurement state used by the FRESH heuristic.</p>
+          </div>
+          <div class="btn-row">
+            <button class="btn btn-ghost btn-small" id="rediscover-paths">Rediscover</button>
+            <button class="btn btn-primary btn-small" id="probe-now">Probe now</button>
+          </div>
+        </div>
+
+        <article class="card">
+          <div class="card-head"><h2>Probe target</h2><span class="muted small" id="paths-target">—</span></div>
+          <div id="paths-summary" class="metric-grid"></div>
+        </article>
+
+        <article class="card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>Path</th><th>Interface</th><th>Source IP</th><th>Target</th><th>State</th><th>EWMA RTT</th><th>Samples</th><th>Success / Failure</th><th>Success p</th><th>Last error</th></tr>
+              </thead>
+              <tbody id="paths-table-body"><tr><td colspan="10" class="empty">Loading paths…</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h2>RTT history by path</h2><span class="muted small">recent successful probes (raw RTT)</span></div>
+          <canvas class="chart" id="chart-paths-rtt" height="220"></canvas>
+          <div class="chart-legend" id="paths-rtt-legend"></div>
+        </article>
+      </section>
+
+      <!-- ============================ RESULTS ============================ -->
+      <section class="view" id="view-results" hidden>
+        <div class="view-heading">
+          <div>
+            <h1>Results</h1>
+            <p class="muted">Metrics computed from cloud-persisted records (or the local outbox when the cloud is unavailable).</p>
+          </div>
+          <div class="btn-row">
+            <select id="results-experiment" class="select" aria-label="Experiment"></select>
+            <button class="btn btn-ghost btn-small" id="results-refresh">Refresh</button>
+            <a class="btn btn-ghost btn-small" id="results-export-csv" href="#" download>CSV</a>
+            <a class="btn btn-ghost btn-small" id="results-export-json" href="#" download>JSON</a>
+          </div>
+        </div>
+
+        <div class="banner" id="results-warning" hidden></div>
+        <p class="muted small" id="results-meta">Select an experiment to load its results.</p>
+
+        <div class="metric-grid" id="results-metrics"></div>
+
+        <div class="two-col">
+          <article class="card">
+            <div class="card-head"><h2>Transmissions per path</h2><span class="muted small">handed to transport</span></div>
+            <canvas class="chart" id="chart-paths" height="240"></canvas>
+          </article>
+          <article class="card">
+            <div class="card-head"><h2>FRESH decisions</h2><span class="muted small">SEND / REPLICATE / DROP</span></div>
+            <canvas class="chart" id="chart-decisions" height="240"></canvas>
+          </article>
+        </div>
+
+        <article class="card">
+          <div class="card-head"><h2>Probe RTT over time</h2><span class="muted small" id="results-rtt-caption">successful probes</span></div>
+          <canvas class="chart" id="chart-rtt" height="260"></canvas>
+          <div class="chart-legend" id="results-rtt-legend"></div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h2>Per-path statistics</h2></div>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Path</th><th>Transmissions</th><th>Successful</th><th>Receptions</th><th>Probes OK</th><th>Probes failed</th><th>Probe success</th><th>Mean RTT</th><th>Delivered bytes</th></tr></thead>
+              <tbody id="results-path-table"><tr><td colspan="9" class="empty">No data</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card">
+          <div class="card-head"><h2>Recent transmissions</h2><span class="muted small" id="results-record-count">—</span></div>
+          <div class="table-wrap table-tall">
+            <table>
+              <thead><tr><th>Sent</th><th>Path</th><th>Update</th><th>Result</th><th>HTTP</th><th>Duration</th><th>Size</th><th>Reception</th></tr></thead>
+              <tbody id="results-transmissions"><tr><td colspan="8" class="empty">No data</td></tr></tbody>
+            </table>
+          </div>
+        </article>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>FRESH client · local backend + persistent FRESH process</span>
+      <span class="mono" id="footer-version">v1.0</span>
+    </footer>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

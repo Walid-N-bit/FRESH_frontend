@@ -1,0 +1,48 @@
+{
+  "client": {
+    "id": "",
+    "name": ""
+  },
+  "cloud": {
+    "base_url": "http://127.0.0.1:9000",
+    "request_timeout_ms": 5000,
+    "upload_batch_size": 200,
+    "upload_interval_ms": 2000,
+    "verify_tls": true
+  },
+  "backend": {
+    "host": "127.0.0.1",
+    "port": 8080,
+    "open_browser": true
+  },
+  "fresh": {
+    "control_host": "127.0.0.1",
+    "control_port": 8100,
+    "auto_start": true,
+    "startup_timeout_s": 15.0,
+    "shutdown_timeout_s": 5.0
+  },
+  "paths": {
+    "auto_discover": true,
+    "include_interfaces": [],
+    "exclude_interfaces": [],
+    "target_host": null,
+    "target_port": null,
+    "probe_interval_ms": 1000,
+    "probe_timeout_ms": 1000,
+    "manual": []
+  },
+  "storage": {
+    "data_dir": "data"
+  },
+  "time": {
+    "clock_offset_ms": 0.0,
+    "clock_offset_uncertainty_ms": null
+  },
+  "experiment_defaults": {
+    "payload_size_bytes": 1024,
+    "generation_interval_ms": 500,
+    "deadline_ms": 2000,
+    "duration_s": null
+  }
+}
